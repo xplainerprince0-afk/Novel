@@ -9,7 +9,7 @@ import com.nexuswriter.app.data.local.entities.Universe
 
 @Database(
     entities = [Universe::class, Book::class, Chapter::class, Character::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class NexusDatabase : RoomDatabase() {

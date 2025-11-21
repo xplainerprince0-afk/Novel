@@ -78,6 +78,9 @@ interface NexusDao {
     @Query("UPDATE chapters SET orderIndex = :newOrder WHERE id = :chapterId")
     suspend fun updateChapterOrder(chapterId: Int, newOrder: Int)
 
+    @Query("SELECT COUNT(*) FROM chapters WHERE status = 'Polishing'")
+    fun getPolishingChaptersCount(): Flow<Int>
+
     // --- Character ---
     @Query("SELECT * FROM characters WHERE universeId = :universeId ORDER BY name ASC")
     fun getCharactersForUniverse(universeId: Int): Flow<List<Character>>

@@ -2,10 +2,11 @@ package com.nexuswriter.app.ui.screens.editor
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -15,9 +16,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,12 +37,12 @@ fun ZenEditorScreen(
     onBackClick: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val clipboardManager = LocalClipboardManager.current
 
-    // We need local state for TextFieldValue to handle cursor position for markdown insertion
+    // We need local state for TextFieldValue to handle cursor position for insertion
     var contentTextFieldValue by remember { mutableStateOf(TextFieldValue(uiState.content)) }
 
     // Sync local state from VM if it changes externally (e.g. initial load)
-    // Only update if text is different to avoid cursor jumping during typing
     LaunchedEffect(uiState.content) {
         if (uiState.content != contentTextFieldValue.text) {
             contentTextFieldValue = contentTextFieldValue.copy(text = uiState.content)
@@ -46,6 +51,7 @@ fun ZenEditorScreen(
 
     var isFocusMode by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showPreview by remember { mutableStateOf(false) }
 
     BackHandler {
         viewModel.saveImmediately()
@@ -80,6 +86,10 @@ fun ZenEditorScreen(
                                 Icon(Icons.Default.Check, "Saved", tint = Color.Green)
                             }
                             Spacer(modifier = Modifier.width(8.dp))
+                            // Preview Button
+                            IconButton(onClick = { showPreview = true }) {
+                                Icon(Icons.Default.PhoneAndroid, "Mobile Preview")
+                            }
                             IconButton(onClick = { isFocusMode = true }) {
                                 Icon(Icons.Default.Fullscreen, "Focus Mode")
                             }
@@ -95,27 +105,36 @@ fun ZenEditorScreen(
         bottomBar = {
             if (!isFocusMode) {
                 BottomAppBar {
-                    // Markdown Toolbar
-                    val insert = { text: String ->
+                    val insert = { text: String, offset: Int ->
                         val currentText = contentTextFieldValue.text
                         val selection = contentTextFieldValue.selection
                         val newText = currentText.replaceRange(selection.start, selection.end, text)
-                        val newCursor = selection.start + text.length
+                        val newCursor = selection.start + offset
 
                         contentTextFieldValue = TextFieldValue(newText, TextRange(newCursor))
                         viewModel.onContentChange(newText)
                     }
 
-                    IconButton(onClick = { insert("**") }) { Text("B", style = TextStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) }
-                    IconButton(onClick = { insert("_") }) { Text("I", style = TextStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)) }
-                    IconButton(onClick = { insert("# ") }) { Text("H1") }
-                    IconButton(onClick = { insert("## ") }) { Text("H2") }
+                    IconButton(onClick = { insert("**", 2) }) { Text("B", style = TextStyle(fontWeight = FontWeight.Bold)) }
+                    IconButton(onClick = { insert("_", 1) }) { Text("I", style = TextStyle(fontStyle = FontStyle.Italic)) }
+                    IconButton(onClick = { insert("# ", 2) }) { Text("H1") }
+                    // RPG Box Tool
+                    TextButton(onClick = {
+                        insert("[[RPG]]\nSystem: \n[[/RPG]]", 14) // Cursor after "System: "
+                    }) {
+                        Text("RPG Box")
+                    }
 
                     Spacer(Modifier.weight(1f))
-                    Text("${uiState.wordCount} words", modifier = Modifier.padding(end = 16.dp))
+                    IconButton(onClick = {
+                         viewModel.exportToClipboard { processed ->
+                             clipboardManager.setText(AnnotatedString(processed))
+                         }
+                    }) {
+                        Icon(Icons.Default.ContentCopy, "Copy HTML")
+                    }
                 }
             } else {
-                 // Minimal Focus Mode Exit Button
                  Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                      IconButton(onClick = { isFocusMode = false }) {
                         Icon(Icons.Default.FullscreenExit, "Exit Focus", tint = Color.Gray.copy(alpha = 0.5f))
@@ -185,6 +204,80 @@ fun ZenEditorScreen(
             confirmButton = {
                 TextButton(onClick = { showSettings = false }) { Text("Done") }
             }
+        )
+    }
+
+    if (showPreview) {
+        ModalBottomSheet(onDismissRequest = { showPreview = false }) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                // Phone Simulation Box
+                Box(
+                    modifier = Modifier
+                        .width(360.dp) // Exact Requirement
+                        .fillMaxHeight(0.8f) // Simulate phone height roughly
+                        .background(Color.White)
+                        .padding(16.dp)
+                ) {
+                    MobilePreviewContent(uiState.content)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun MobilePreviewContent(content: String) {
+    SelectionContainer {
+        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+            // Simple Parse logic for [[RPG]] blocks
+            val parts = content.split("(?=\\[\\[RPG\\]\\])|(?<=\\[\\[/RPG\\]\\])".toRegex())
+
+            parts.forEach { part ->
+                if (part.startsWith("[[RPG]]")) {
+                    val inner = part.removePrefix("[[RPG]]").removeSuffix("[[/RPG]]").trim()
+                    if (inner.isNotEmpty()) {
+                        RpgSystemBox(inner)
+                    }
+                } else {
+                    if (part.isNotBlank()) {
+                        Text(
+                            text = part.trim(),
+                            style = TextStyle(
+                                fontFamily = FontFamily.Serif, // Requirement
+                                fontSize = 16.sp,
+                                lineHeight = 24.sp,
+                                color = Color.Black
+                            ),
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RpgSystemBox(text: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+            .background(Color(0xFFE0F7FA), RoundedCornerShape(8.dp)) // Light Blue
+            .padding(10.dp)
+    ) {
+        Text(
+            text = text,
+            style = TextStyle(
+                color = Color(0xFF0D47A1), // Dark Blue Text for contrast
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold
+            )
         )
     }
 }

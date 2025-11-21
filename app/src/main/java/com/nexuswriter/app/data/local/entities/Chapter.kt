@@ -23,5 +23,6 @@ data class Chapter(
     val title: String,
     val content: String,
     val wordCount: Int,
-    val orderIndex: Int
+    val orderIndex: Int,
+    val status: String = "Draft" // "Draft", "Polishing", "Published"
 )

@@ -13,7 +13,9 @@ import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,6 +38,7 @@ fun HomeScreen(
     onUniverseClick: (Int) -> Unit
 ) {
     val universes by viewModel.universes.collectAsStateWithLifecycle()
+    val bufferHealth by viewModel.bufferHealth.collectAsStateWithLifecycle()
     var showCreateDialog by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -48,17 +51,22 @@ fun HomeScreen(
             }
         }
     ) { padding ->
-        LazyVerticalStaggeredGrid(
-            columns = StaggeredGridCells.Fixed(2),
-            contentPadding = PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalItemSpacing = 16.dp,
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-        ) {
-            items(universes) { universe ->
-                UniverseCard(universe, onClick = { onUniverseClick(universe.id) })
+        Column(modifier = Modifier.padding(padding)) {
+            // Buffer Health Card
+            if (bufferHealth > 0 || universes.isNotEmpty()) {
+                BufferHealthCard(bufferHealth)
+            }
+
+            LazyVerticalStaggeredGrid(
+                columns = StaggeredGridCells.Fixed(2),
+                contentPadding = PaddingValues(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalItemSpacing = 16.dp,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                items(universes) { universe ->
+                    UniverseCard(universe, onClick = { onUniverseClick(universe.id) })
+                }
             }
         }
     }
@@ -71,6 +79,45 @@ fun HomeScreen(
                 showCreateDialog = false
             }
         )
+    }
+}
+
+@Composable
+fun BufferHealthCard(count: Int) {
+    val isHealthy = count >= 5
+    val isWarning = count < 3
+    val color = when {
+        isHealthy -> Color(0xFF4CAF50) // Green
+        isWarning -> Color(0xFFE91E63) // Red
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val icon = if (isHealthy) Icons.Default.CheckCircle else Icons.Default.Warning
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        colors = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.1f)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, color)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, null, tint = color)
+            Spacer(modifier = Modifier.width(16.dp))
+            Column {
+                Text(
+                    text = "Buffer Health: $count Chapters",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = color
+                )
+                Text(
+                    text = if (isHealthy) "Ready for release!" else "Keep writing!",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
     }
 }
 

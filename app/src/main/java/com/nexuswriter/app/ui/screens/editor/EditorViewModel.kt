@@ -98,10 +98,14 @@ class EditorViewModel @Inject constructor(
         _uiState.update { it.copy(fontFamilyName = name) }
     }
 
-    fun appendMarkdown(syntax: String) {
-        // This is a simplistic append. A real editor would insert at cursor.
-        // For "BasicTextField", managing selection state requires passing TextFieldValue.
-        // I will upgrade the state to hold TextFieldValue in the UI, but for VM simplicity I keep String.
-        // The View will handle insertion logic and call onContentChange.
+    fun exportToClipboard(onCopy: (String) -> Unit) {
+        // Convert [[RPG]] ... [[/RPG]] to HTML div
+        val raw = _uiState.value.content
+        val regex = "\\[\\[RPG\\]\\]([\\s\\S]*?)\\[\\[/RPG\\]\\]".toRegex()
+        val processed = regex.replace(raw) { match ->
+            val inner = match.groupValues[1].trim()
+            "<div style=\"border: 1px solid blue; background: #e0f7fa; padding: 10px; border-radius: 8px;\">$inner</div>"
+        }
+        onCopy(processed)
     }
 }

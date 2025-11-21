@@ -18,6 +18,9 @@ class HomeViewModel @Inject constructor(
     val universes = repository.getAllUniverses()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val bufferHealth = repository.getPolishingBufferHealth()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
     fun createUniverse(name: String, description: String, themeColorHex: String, coverUri: Uri?) {
         viewModelScope.launch {
             repository.createUniverse(name, description, themeColorHex, coverUri)

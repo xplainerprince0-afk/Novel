@@ -67,6 +67,12 @@ class BookViewModel @Inject constructor(
         }
     }
 
+    fun updateChapterStatus(chapter: Chapter, newStatus: String) {
+        viewModelScope.launch {
+             repository.updateChapterStatus(chapter.id, newStatus)
+        }
+    }
+
     fun exportBook(onShare: (Intent) -> Unit) {
         viewModelScope.launch {
             val currentBook = _book.value ?: return@launch
